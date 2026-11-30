@@ -3,4 +3,4 @@ __pycache__/
 *.pyc
 input/audio/*
 output/audio/*
-output/metadata/dataset.json
+output/metadata/**/dataset.json
