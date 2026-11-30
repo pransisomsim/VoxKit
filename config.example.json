@@ -1,0 +1,9 @@
+{
+  "model": "tiny",
+  "device": "cpu",
+  "compute_type": "int8",
+  "default_language": "auto",
+  "grade_level": "Kindergarten",
+  "speaker_id": "speaker_001",
+  "segment_padding_seconds": 0.08
+}
