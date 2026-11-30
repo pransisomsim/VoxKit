@@ -12,11 +12,13 @@ Local speech-to-dataset starter for English and Filipino recordings.
 
 ```bash
 sudo apt update
-sudo apt install ffmpeg python3-venv
+sudo apt install ffmpeg python3-venv libportaudio2
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+`libportaudio2` is required by `sounddevice` for microphone capture.
 
 ## Input structure
 
@@ -98,6 +100,80 @@ python src/main.py --mode continuous --language tl --model small \
 `--language auto` (the default) uses the language directory when present,
 otherwise lets Whisper detect the language per recording. When the language is
 known, `--language en` or `--language tl` is safer than relying on detection.
+
+## Recording mode (interactive microphone)
+
+Record directly from the terminal, review the transcript, then generate the same
+word-level dataset:
+
+```bash
+python src/main.py --mode record
+```
+
+The recorder lists the available input devices and uses the default microphone.
+Recording starts immediately. Press **SPACE** (or ENTER) to stop; recording is
+not stopped automatically.
+
+```text
+==================================================
+Speech Dataset Generator - Recorder
+==================================================
+
+Microphone: default (default)
+Sample Rate: 16000 Hz
+Channels: Mono
+
+[REC] Recording... 00:05
+Press SPACE to stop recording (ENTER also works).
+```
+
+After stopping, the full recording is transcribed once with the loaded Whisper
+model. You then choose:
+
+```text
+[1] Save recording
+[2] Record again
+[3] Discard recording
+[4] Edit transcription manually
+[5] Change language
+[6] Trim recording
+```
+
+Nothing is added to the dataset until you choose **Save**. After saving, select
+which recognized words to extract (`1,3-5`, blank for all). The accepted
+recording is kept under `input/audio/<language>/<speaker>/` and the existing
+continuous pipeline generates clips and metadata.
+
+Useful options:
+
+```bash
+# Force a language instead of auto-detecting
+python src/main.py --mode record --language en
+python src/main.py --mode record --language tl
+
+# Choose a speaker and model
+python src/main.py --mode record --speaker-id speaker_002 --model base
+
+# Pick a specific input device (see the printed device list)
+python src/main.py --mode record --device 2
+
+# Override the capture sample rate
+python src/main.py --mode record --sample-rate 48000
+```
+
+If the microphone does not support 16000 Hz, capture falls back to the device's
+default rate and FFmpeg resamples to mono 16 kHz PCM WAV.
+
+Notes:
+
+- Recordings are written incrementally to a temporary WAV so long takes are not
+  held in memory. Temporary files are removed after saving or discarding.
+- Accepted recordings are never overwritten; duplicate sentence filenames get a
+  `_02`, `_03`, ... suffix.
+- Live chunk-by-chunk transcription is not enabled in this version. The full
+  recording is transcribed when you stop; the transcriber module keeps a
+  `transcribe_chunk()` helper for future live updates.
+- `--mode single` and `--mode continuous` are unchanged.
 
 ## Accuracy guide (especially child voices)
 
@@ -234,8 +310,8 @@ source audio cannot be found stay only in the legacy dataset and are reported.
 
 ## Tests
 
-Tests use temporary directories and mocked transcription/audio export. They do
-not download Whisper models or require FFmpeg:
+Tests use temporary directories and mocked microphone/transcription/audio export.
+They do not download Whisper models, require a microphone, or require FFmpeg:
 
 ```bash
 python -m unittest discover -s tests -t . -v

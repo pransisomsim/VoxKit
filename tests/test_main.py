@@ -144,6 +144,35 @@ class ExtractionTests(unittest.TestCase):
         self.assertTrue(any("not found" in warning for warning in result.warnings))
 
 
+class SingleModeCompatTests(unittest.TestCase):
+    def test_single_mode_exports_whole_recording(self) -> None:
+        temp = Path(tempfile.mkdtemp())
+        source = temp / "input" / "audio" / "english" / "speaker_001" / "recording_001.wav"
+        source.parent.mkdir(parents=True)
+        source.write_bytes(b"source")
+        output_root = temp / "output" / "audio"
+        metadata_root = temp / "output" / "metadata"
+        model = FakeModel(["dog"], "en")
+        with patch.object(main, "run_ffmpeg", side_effect=fake_export):
+            result = main.process_file(
+                source=source,
+                mode="single",
+                model=model,
+                output_audio_root=output_root,
+                metadata_root=metadata_root,
+                next_id=1,
+                language="en",
+                grade_level="Kindergarten",
+                speaker_id="speaker_001",
+                target_words=["dog"],
+                padding=0.08,
+            )
+        self.assertEqual(result.exported_count, 1)
+        self.assertEqual(result.entries[0]["word"], "dog")
+        self.assertEqual(result.entries[0]["audio_file"],
+                         "english/speaker_001/recording_001/dog.wav")
+
+
 class FilenameTests(unittest.TestCase):
     def test_filename_sanitization(self) -> None:
         self.assertEqual(main.sanitize_filename('"Hello,"'), "hello")
